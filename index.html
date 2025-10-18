@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Wines of the Cape South Coast</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: The application is designed as an interactive dashboard, not a linear report, to encourage exploration. The core is the 'Districts Explorer,' allowing users to select a district and dynamically update all related content (stats, grapes, soils, producers) in one place. This is more user-friendly than seven separate, static sections. This central interactive hub is supported by thematic sections for regional context: a 'Deep Dive' with tabs for Terroir/Grapes/Winemaking, an interactive 'Vintage Guide' with charts and filters, and sections for Gastronomy and regional classification. This structure prioritizes usability and comparative analysis, allowing a user to quickly compare Elgin to Walker Bay, for example, then zoom out to understand the region's overall climate or grape portfolio. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: District-specific data (climate, grapes, soils). -> Goal: Compare & Inform. -> Viz: Interactive content cards and a bar chart. -> Interaction: Click buttons to select a district, which updates the view. -> Justification: The most efficient way to present and compare 7 distinct areas without overwhelming the user. -> Library: Chart.js for the grape variety distribution bar chart.
+        - Report Info: 20-year vintage data. -> Goal: Show Change & Inform. -> Viz: A line chart for quality over time and filterable text blocks. -> Interaction: Users can filter vintages by type (e.g., 'Hot/Dry', 'Cool/Wet') to see patterns and click on chart points to view detailed descriptions. -> Justification: More engaging and insightful for identifying trends than a static table. -> Library: Chart.js.
+        - Report Info: Appellation hierarchy. -> Goal: Organize. -> Viz: A styled nested list. -> Interaction: Static visual. -> Justification: Clearly illustrates the hierarchical WO system using only semantic HTML and CSS, which is robust and accessible.
+        - Report Info: Regional climate data. -> Goal: Inform. -> Viz: Combination Bar/Line Chart. -> Interaction: Hover tooltips. -> Justification: Standard, effective method for showing temperature and precipitation patterns. -> Library: Chart.js.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF8;
+            color: #434242;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 450px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .nav-link {
+            transition: color 0.3s ease;
+        }
+        .nav-link:hover {
+            color: #A67B5B;
+        }
+        .active-tab {
+            border-color: #A67B5B;
+            color: #A67B5B;
+            font-weight: 600;
+        }
+        .active-district {
+            background-color: #A67B5B !important;
+            color: #FFFFFF !important;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+        .active-vintage-filter {
+            background-color: #22A699 !important;
+            color: #FFFFFF !important;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-[#FDFBF8]/80 backdrop-blur-md sticky top-0 z-50 border-b border-gray-200">
+        <nav class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <h1 class="text-2xl font-bold text-[#222222]">Cape South Coast</h1>
+            <div class="hidden md:flex space-x-8">
+                <a href="#explorer" class="text-gray-600 nav-link">Districts</a>
+                <a href="#deep-dive" class="text-gray-600 nav-link">Regional DNA</a>
+                <a href="#vintages" class="text-gray-600 nav-link">Vintages</a>
+                <a href="#gastronomy" class="text-gray-600 nav-link">Gastronomy</a>
+                <a href="#hierarchy" class="text-gray-600 nav-link">Appellations</a>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto px-6 py-12">
+        <section class="text-center mb-16">
+            <h2 class="text-4xl md:text-5xl font-extrabold text-[#222222] mb-4">An Interactive Guide to South Africa's Cool-Climate Frontier</h2>
+            <p class="max-w-3xl mx-auto text-lg text-gray-600">
+                Stretching along the southernmost tip of Africa, the Cape South Coast is a dynamic and diverse wine-growing area defined by the cooling influence of the Atlantic and Indian Oceans. This guide provides a data-driven exploration of its districts, terroir, and celebrated wines.
+            </p>
+        </section>
+
+        <section id="explorer" class="mb-20 scroll-mt-20">
+            <div class="text-center mb-10">
+                <h3 class="text-3xl font-bold text-[#222222]">Districts Explorer</h3>
+                <p class="text-md text-gray-500 mt-2">Select a district to dynamically explore its unique characteristics.</p>
+            </div>
+            
+            <div id="district-selector" class="flex flex-wrap justify-center gap-2 md:gap-4 mb-8">
+            </div>
+
+            <div id="district-display" class="bg-white p-6 md:p-8 rounded-2xl shadow-lg transition-opacity duration-500 ease-in-out">
+            </div>
+        </section>
+        
+        <section id="deep-dive" class="mb-20 scroll-mt-20">
+            <div class="text-center mb-10">
+                <h3 class="text-3xl font-bold text-[#222222]">Regional DNA</h3>
+                <p class="text-md text-gray-500 mt-2">Unpacking the core components that define the entire Cape South Coast.</p>
+            </div>
+
+            <div>
+                <div class="border-b border-gray-200">
+                    <nav class="-mb-px flex justify-center space-x-4 md:space-x-8" aria-label="Tabs">
+                        <button data-tab="terroir" class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-gray-500 hover:text-[#A67B5B] hover:border-gray-300">
+                            Terroir & Climate
+                        </button>
+                        <button data-tab="grapes" class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-gray-500 hover:text-[#A67B5B] hover:border-gray-300">
+                            Key Grape Varieties
+                        </button>
+                        <button data-tab="winemaking" class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-gray-500 hover:text-[#A67B5B] hover:border-gray-300">
+                            Winemaking Philosophy
+                        </button>
+                    </nav>
+                </div>
+                <div id="tab-content" class="mt-8">
+                </div>
+            </div>
+        </section>
+        
+        <section id="vintages" class="mb-20 scroll-mt-20">
+            <div class="text-center mb-10">
+                <h3 class="text-3xl font-bold text-[#222222]">Vintage Guide (2006-2025)</h3>
+                <p class="text-md text-gray-500 mt-2">Explore the character of the last two decades. Filter by vintage type or click a point on the chart.</p>
+            </div>
+            <div class="bg-white p-6 md:p-8 rounded-2xl shadow-lg">
+                <div id="vintage-filter-buttons" class="flex flex-wrap justify-center gap-2 mb-6">
+                </div>
+                <div class="chart-container mb-6">
+                    <canvas id="vintageChart"></canvas>
+                </div>
+                <div id="vintage-details" class="text-center p-4 bg-gray-50 rounded-lg min-h-[100px]">
+                    <p class="text-gray-500">Select a vintage to see details.</p>
+                </div>
+            </div>
+        </section>
+        
+        <section id="gastronomy" class="mb-20 scroll-mt-20">
+            <div class="text-center mb-10">
+                <h3 class="text-3xl font-bold text-[#222222]">Gastronomic Culture</h3>
+                <p class="text-md text-gray-500 mt-2">Discover iconic local dishes and their classic wine pairings.</p>
+            </div>
+            <div id="gastronomy-grid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            </div>
+        </section>
+
+        <section id="hierarchy" class="scroll-mt-20">
+            <div class="text-center mb-10">
+                <h3 class="text-3xl font-bold text-[#222222]">Appellation Hierarchy</h3>
+                <p class="text-md text-gray-500 mt-2">Understanding South Africa's "Wine of Origin" (WO) system.</p>
+            </div>
+            <div class="bg-white p-8 rounded-2xl shadow-lg max-w-2xl mx-auto">
+                <ul class="space-y-4 hierarchy-list">
+                    <li class="p-4 bg-green-50 rounded-lg">
+                        <span class="font-bold text-lg text-green-800">Geographical Unit</span>
+                        <p class="text-sm text-green-700">The largest designation, e.g., Western Cape.</p>
+                        <ul class="mt-2 space-y-2 pl-4">
+                            <li class="p-3 bg-blue-50 rounded-lg">
+                                <span class="font-bold text-lg text-blue-800">Region</span>
+                                <p class="text-sm text-blue-700">A large defined area within a GU, e.g., Cape South Coast.</p>
+                                 <ul class="mt-2 space-y-2 pl-4">
+                                    <li class="p-3 bg-yellow-50 rounded-lg">
+                                        <span class="font-bold text-lg text-yellow-800">District</span>
+                                        <p class="text-sm text-yellow-700">An area with distinct environmental factors, e.g., Walker Bay, Elgin.</p>
+                                        <ul class="mt-2 space-y-2 pl-4">
+                                            <li class="p-3 bg-purple-50 rounded-lg">
+                                                <span class="font-bold text-lg text-purple-800">Ward</span>
+                                                <p class="text-sm text-purple-700">The smallest, most terroir-specific area, e.g., Hemel-en-Aarde Ridge.</p>
+                                            </li>
+                                        </ul>
+                                    </li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-gray-800 text-white mt-20">
+        <div class="container mx-auto px-6 py-8 text-center">
+            <p>Cape South Coast Wine Analysis</p>
+            <p class="text-sm text-gray-400 mt-2">This interactive report was generated for educational purposes.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const reportData = {
+                districts: {
+                    elgin: {
+                        name: 'Elgin',
+                        intro: 'A high-altitude inland plateau surrounded by mountains, often called "a basin of vines." Renowned for its crisp, aromatic white wines and elegant Pinot Noir.',
+                        keyFacts: { gdd: '1250-1450', rainfall: '1010mm', elevation: '260-600m' },
+                        grapes: [
+                            { name: 'Sauvignon Blanc', pct: 45 },
+                            { name: 'Chardonnay', pct: 20 },
+                            { name: 'Pinot Noir', pct: 15 },
+                            { name: 'Syrah', pct: 10 },
+                            { name: 'Other', pct: 10 }
+                        ],
+                        soils: ['Bokkeveld shale', 'Table Mountain sandstone', 'Gravelly laterite soils'],
+                        producers: {
+                            iconic: 'Paul Cluver, Iona',
+                            value: 'Oak Valley',
+                            rising: 'Richard Kershaw Wines'
+                        }
+                    },
+                    walker_bay: {
+                        name: 'Walker Bay',
+                        intro: 'Stretching from the ocean inland, this district contains the famed Hemel-en-Aarde valley. It is one of South Africa\'s premier regions for world-class, Burgundian-style Pinot Noir and Chardonnay.',
+                        keyFacts: { gdd: '1350-1550', rainfall: '750mm', elevation: '50-350m' },
+                        grapes: [
+                            { name: 'Pinot Noir', pct: 35 },
+                            { name: 'Chardonnay', pct: 30 },
+                            { name: 'Sauvignon Blanc', pct: 20 },
+                            { name: 'Pinotage', pct: 10 },
+                            { name: 'Other', pct: 5 }
+                        ],
+                        soils: ['Clay-rich Bokkeveld shale', 'Decomposed granite', 'Sandstone'],
+                        producers: {
+                            iconic: 'Hamilton Russell Vineyards, Newton Johnson',
+                            value: 'Creation Wines',
+                            rising: 'Crystallum'
+                        }
+                    },
+                    cape_agulhas: {
+                        name: 'Cape Agulhas',
+                        intro: 'The southernmost wine district in Africa, directly exposed to the winds of two oceans. Known for producing intensely flavored, mineral-driven Sauvignon Blanc.',
+                        keyFacts: { gdd: '1300-1500', rainfall: '450mm', elevation: '20-150m' },
+                        grapes: [
+                            { name: 'Sauvignon Blanc', pct: 60 },
+                            { name: 'Syrah', pct: 15 },
+                            { name: 'Semillon', pct: 10 },
+                            { name: 'Other', pct: 15 }
+                        ],
+                        soils: ['Laterite-rich soils over shale', 'Limestone outcrops', 'Quartzite'],
+                        producers: {
+                            iconic: 'Lomond',
+                            value: 'Strandveld',
+                            rising: 'The Giant Periwinkle'
+                        }
+                    },
+                    overberg: {
+                        name: 'Overberg',
+                        intro: 'A broader district encompassing areas not defined by others. It is a region of rolling hills and diverse microclimates, offering potential for a wide range of varieties.',
+                        keyFacts: { gdd: '1400-1600', rainfall: '600mm', elevation: '100-400m' },
+                        grapes: [
+                            { name: 'Sauvignon Blanc', pct: 30 },
+                            { name: 'Chardonnay', pct: 25 },
+                            { name: 'Syrah', pct: 20 },
+                            { name: 'Pinot Noir', pct: 15 },
+                            { name: 'Other', pct: 10 }
+                        ],
+                        soils: ['Predominantly shale', 'Weathered sandstone'],
+                        producers: {
+                            iconic: 'N/A (often bottled under specific wards)',
+                            value: 'Various',
+                            rising: 'Various'
+                        }
+                    },
+                    swellendam: {
+                        name: 'Swellendam',
+                        intro: 'A warmer, more sheltered district nestled by the Langeberg mountains. It shows great promise for robust Rhône varieties and elegant Chardonnay.',
+                        keyFacts: { gdd: '1600-1800', rainfall: '700mm', elevation: '150-500m' },
+                        grapes: [
+                            { name: 'Syrah', pct: 30 },
+                            { name: 'Chardonnay', pct: 25 },
+                            { name: 'Pinotage', pct: 20 },
+                            { name: 'Merlot', pct: 15 },
+                            { name: 'Other', pct: 10 }
+                        ],
+                        soils: ['Shale and alluvial soils from the Breede River'],
+                        producers: {
+                            iconic: 'Olivedale',
+                            value: 'Bonfrutti',
+                            rising: 'Sijnn Wines (Malgas ward)'
+                        }
+                    },
+                },
+                deepDive: {
+                    terroir: {
+                        title: 'Terroir & Climate',
+                        content: `
+                            <p class="mb-4 text-gray-600">The defining characteristic of the Cape South Coast is the moderating influence of the cool Benguela Current flowing up from Antarctica. This maritime effect, combined with persistent ocean breezes, results in lower average temperatures, a longer growing season, and wines with higher acidity and more delicate aromatic profiles compared to warmer inland regions like Stellenbosch or Paarl.</p>
+                            <p class="mb-6 text-gray-600">Geologically, the region is a complex tapestry of ancient soils. The most significant are heavy, clay-rich <strong>Bokkeveld shale</strong>, which provides excellent water retention and is ideal for Pinot Noir and Chardonnay, and well-drained, nutrient-poor <strong>Table Mountain sandstone</strong>, which stresses the vines and is perfect for aromatic Sauvignon Blanc and structured Syrah. Pockets of iron-rich laterite (known locally as 'koffieklip') and limestone add further complexity.</p>
+                            <div class="chart-container" style="height:350px;">
+                                <canvas id="climateChart"></canvas>
+                            </div>
+                        `
+                    },
+                    grapes: {
+                        title: 'Key Grape Varieties',
+                        content: `
+                            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                <div class="bg-gray-50 p-6 rounded-lg">
+                                    <h4 class="font-bold text-xl mb-2">Sauvignon Blanc</h4>
+                                    <p class="text-sm text-gray-600">The region's star white. Styles range from the green, pyrazine-driven profiles of Elgin (gooseberry, lime) to the flinty, mineral, and passionfruit notes of Cape Agulhas. High natural acidity is a hallmark.</p>
+                                </div>
+                                <div class="bg-gray-50 p-6 rounded-lg">
+                                    <h4 class="font-bold text-xl mb-2">Pinot Noir</h4>
+                                    <p class="text-sm text-gray-600">Finds its pinnacle in the clay-shale soils of Walker Bay's Hemel-en-Aarde. Wines are typically elegant and structured, with notes of red cherry, raspberry, forest floor, and savory spice, often drawing comparisons to Burgundy.</p>
+                                </div>
+                                <div class="bg-gray-50 p-6 rounded-lg">
+                                    <h4 class="font-bold text-xl mb-2">Chardonnay</h4>
+                                    <p class="text-sm text-gray-600">Thrives alongside Pinot Noir. The cool climate allows for slow ripening, retaining acidity. Styles vary from unoaked and citrus-driven to barrel-fermented versions with notes of lemon curd, hazelnut, and toasted brioche, all with a distinct mineral core.</p>
+                                </div>
+                                <div class="bg-gray-50 p-6 rounded-lg">
+                                    <h4 class="font-bold text-xl mb-2">Syrah</h4>
+                                    <p class="text-sm text-gray-600">The cooler climate expressions are distinct from the fuller styles of the Swartland. Here, Syrah is medium-bodied with bright acidity, featuring notes of black pepper, blackberry, violets, and a savory, olive-like character.</p>
+                                </div>
+                                 <div class="bg-gray-50 p-6 rounded-lg">
+                                    <h4 class="font-bold text-xl mb-2">Pinotage</h4>
+                                    <p class="text-sm text-gray-600">While less planted, the region's Pinotage is a modern, elegant take on South Africa's signature grape. Expect bright red fruit (plum, cherry) instead of heavy coffee notes, with a refined structure and fresh acidity.</p>
+                                </div>
+                                 <div class="bg-gray-50 p-6 rounded-lg">
+                                    <h4 class="font-bold text-xl mb-2">Semillon</h4>
+                                    <p class="text-sm text-gray-600">Often blended with Sauvignon Blanc, it adds texture, weight, and notes of lanolin and beeswax with age. A key variety in the historic white blends of the region.</p>
+                                </div>
+                            </div>
+                        `
+                    },
+                    winemaking: {
+                        title: 'Winemaking Philosophy',
+                        content: `
+                            <p class="mb-4 text-gray-600">The overarching philosophy is one of minimal intervention to preserve the natural acidity and delicate aromatics gifted by the cool climate. Producers here are "winegrowers" first, believing that the majority of the work is done in the vineyard.</p>
+                            <ul class="list-disc list-inside space-y-3 text-gray-600">
+                                <li><strong>Focus on Purity:</strong> Winemakers aim for transparency of terroir. This often means using neutral fermentation vessels (older oak, concrete eggs, stainless steel) and judicious use of new oak, especially for Pinot Noir and Chardonnay.</li>
+                                <li><strong>Whole-Bunch Fermentation:</strong> A common technique for Pinot Noir and Syrah. The inclusion of stems in the fermentation adds spicy, savory complexity, fine-grained tannins, and freshness to the final wine.</li>
+                                <li><strong>Natural Yeast:</strong> Many top producers favor spontaneous fermentation with ambient yeasts to enhance texture and capture a unique sense of place.</li>
+                                <li><strong>No Acidification:</strong> Due to the cool climate and long growing season, grapes retain high levels of natural acidity, making acidification (the addition of tartaric acid) largely unnecessary, which is a key quality differentiator.</li>
+                            </ul>
+                        `
+                    }
+                },
+                vintages: [
+                    { year: 2025, rating: 4, type: 'classic', description: 'Projected to be a classic, balanced vintage with good winter rains and a mild summer.' },
+                    { year: 2024, rating: 4, type: 'classic', description: 'A cooler, later vintage. Excellent acidity and bright fruit. Favored aromatic whites and Pinot Noir.' },
+                    { year: 2023, rating: 5, type: 'hot_dry', description: 'A warm and dry year resulting in concentrated, powerful wines with ripe fruit. Lower yields.' },
+                    { year: 2022, rating: 4, type: 'cool_wet', description: 'A challenging, wet start but a dry, mild harvest period saved the vintage. Elegant, fresh wines.' },
+                    { year: 2021, rating: 5, type: 'classic', description: 'Widely regarded as an exceptional vintage. Balanced, with perfect ripeness and acidity. Great aging potential.' },
+                    { year: 2020, rating: 4, type: 'hot_dry', description: 'Another dry year, but without the extreme heat of 2018. Small berries, concentrated flavors.' },
+                    { year: 2019, rating: 3, type: 'cool_wet', description: 'A difficult, variable year with uneven ripening. The best producers made good wines through careful selection.' },
+                    { year: 2018, rating: 3, type: 'hot_dry', description: 'The peak of the drought. Very low yields and challenging conditions. Wines can be powerful but lack freshness.' },
+                    { year: 2017, rating: 5, type: 'classic', description: 'A stellar vintage. Dry but moderate temperatures led to beautifully balanced wines with intensity and elegance.' },
+                    { year: 2016, rating: 3, type: 'hot_dry', description: 'A very hot and dry vintage. Ripe, sometimes over-ripe, fruit profiles. Less acidity.' },
+                    { year: 2015, rating: 5, type: 'classic', description: 'Considered one of the best vintages of the decade. Perfect conditions led to exceptional quality across all varieties.' },
+                    { year: 2014, rating: 4, type: 'cool_wet', description: 'A wetter year, especially early on. Led to fresh, high-acid wines, particularly good for Sauvignon Blanc.' },
+                    { year: 2013, rating: 4, type: 'classic', description: 'A balanced vintage with good concentration and freshness. Solid quality.' },
+                    { year: 2012, rating: 4, type: 'hot_dry', description: 'A warmer year that produced ripe, accessible wines for early drinking.' },
+                    { year: 2011, rating: 3, type: 'hot_dry', description: 'A hot and challenging year with some heatwave events. Variable quality.' },
+                    { year: 2010, rating: 4, type: 'cool_wet', description: 'A cool, damp vintage. High acids and delicate flavors. A classic "winemaker\'s year".' },
+                    { year: 2009, rating: 5, type: 'classic', description: 'An excellent vintage with a long, cool growing season. Great structure and aging potential.' },
+                    { year: 2008, rating: 3, type: 'cool_wet', description: 'A difficult, wet season. High disease pressure. Lighter styles of wine.' },
+                    { year: 2007, rating: 4, type: 'classic', description: 'A very good year, producing wines of balance and purity.' },
+                    { year: 2006, rating: 4, type: 'classic', description: 'A solid vintage to start the period, with good overall quality.' }
+                ],
+                gastronomy: [
+                    { name: 'Grilled Snoek', pairing: 'Cape Agulhas Sauvignon Blanc', description: 'A firm, oily fish often barbecued (braaied) with apricot jam. The wine\'s high acidity cuts through the richness.' },
+                    { name: 'Bobotie', pairing: 'Walker Bay Pinotage', description: 'A spiced, curried minced meat dish with an egg custard topping. The bright red fruit of the Pinotage complements the sweet spices.' },
+                    { name: 'West Coast Oysters', pairing: 'Elgin Chardonnay (Unoaked)', description: 'Freshly shucked oysters with a squeeze of lemon. The wine\'s crisp, mineral character is a perfect match.' },
+                    { name: 'Karoo Lamb', pairing: 'Elgin Syrah', description: 'Slow-roasted lamb, often flavored with rosemary. The savory, peppery notes of the Syrah echo the herbs in the dish.' },
+                    { name: 'Kingklip with Lemon Butter', pairing: 'Walker Bay Chardonnay', description: 'A delicate, flaky white fish. The texture and citrus notes of a lightly oaked Chardonnay elevate the dish beautifully.' }
+                ]
+            };
+
+            let districtChart = null;
+            let vintageChart = null;
+            let climateChart = null;
+
+            const districtSelector = document.getElementById('district-selector');
+            const districtDisplay = document.getElementById('district-display');
+            const tabButtons = document.querySelectorAll('.tab-button');
+            const tabContent = document.getElementById('tab-content');
+            const vintageFilterButtonsContainer = document.getElementById('vintage-filter-buttons');
+            const vintageDetailsContainer = document.getElementById('vintage-details');
+            const gastronomyGrid = document.getElementById('gastronomy-grid');
+
+            function renderDistrict(districtKey) {
+                const district = reportData.districts[districtKey];
+                if (!district) return;
+
+                document.querySelectorAll('#district-selector button').forEach(btn => {
+                    btn.classList.toggle('active-district', btn.dataset.district === districtKey);
+                });
+
+                districtDisplay.style.opacity = 0;
+                
+                setTimeout(() => {
+                    districtDisplay.innerHTML = `
+                        <div class="grid lg:grid-cols-5 gap-8">
+                            <div class="lg:col-span-2">
+                                <h4 class="text-3xl font-bold mb-2">${district.name}</h4>
+                                <p class="text-gray-600 mb-6">${district.intro}</p>
+                                <div class="space-y-4">
+                                    <div class="flex items-start">
+                                        <div class="flex-shrink-0 h-6 w-6 text-[#A67B5B]">🌡️</div>
+                                        <div class="ml-3">
+                                            <p class="font-semibold">Growing Degree Days:</p>
+                                            <p class="text-gray-600">${district.keyFacts.gdd} GDD</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-start">
+                                        <div class="flex-shrink-0 h-6 w-6 text-[#22A699]">💧</div>
+                                        <div class="ml-3">
+                                            <p class="font-semibold">Avg. Annual Rainfall:</p>
+                                            <p class="text-gray-600">${district.keyFacts.rainfall}</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-start">
+                                        <div class="flex-shrink-0 h-6 w-6 text-gray-500">⛰️</div>
+                                        <div class="ml-3">
+                                            <p class="font-semibold">Elevation:</p>
+                                            <p class="text-gray-600">${district.keyFacts.elevation}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="lg:col-span-3">
+                                <div class="chart-container" style="height:250px;">
+                                    <canvas id="districtGrapesChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-8 border-t pt-6 grid md:grid-cols-2 gap-6">
+                            <div>
+                                <h5 class="font-bold mb-2">Primary Soil Types</h5>
+                                <ul class="list-disc list-inside text-gray-600">
+                                    ${district.soils.map(soil => `<li>${soil}</li>`).join('')}
+                                </ul>
+                            </div>
+                            <div>
+                                <h5 class="font-bold mb-2">Key Producers</h5>
+                                <p class="text-sm"><strong class="text-gray-800">Iconic:</strong> <span class="text-gray-600">${district.producers.iconic}</span></p>
+                                <p class="text-sm"><strong class="text-gray-800">Value Champions:</strong> <span class="text-gray-600">${district.producers.value}</span></p>
+                                <p class="text-sm"><strong class="text-gray-800">Rising Stars:</strong> <span class="text-gray-600">${district.producers.rising}</span></p>
+                            </div>
+                        </div>
+                    `;
+                    
+                    if (districtChart) {
+                        districtChart.destroy();
+                    }
+                    const ctx = document.getElementById('districtGrapesChart').getContext('2d');
+                    districtChart = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: district.grapes.map(g => g.name),
+                            datasets: [{
+                                label: '% of Plantings',
+                                data: district.grapes.map(g => g.pct),
+                                backgroundColor: ['#A67B5B', '#22A699', '#F2BE22', '#F29727', '#434242'],
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            indexAxis: 'y',
+                            plugins: { legend: { display: false }, title: { display: true, text: 'Grape Variety Distribution' } },
+                            scales: { x: { suggestedMax: 65, ticks: { callback: value => value + "%" } } }
+                        }
+                    });
+                    districtDisplay.style.opacity = 1;
+                }, 300);
+            }
+
+            function setupDistrictSelector() {
+                const districts = Object.keys(reportData.districts);
+                districts.forEach(key => {
+                    const district = reportData.districts[key];
+                    const button = document.createElement('button');
+                    button.textContent = district.name;
+                    button.dataset.district = key;
+                    button.className = 'px-4 py-2 text-sm font-medium text-gray-700 bg-white rounded-lg shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#A67B5B] transition-all duration-200';
+                    button.addEventListener('click', () => renderDistrict(key));
+                    districtSelector.appendChild(button);
+                });
+            }
+
+            function renderTabContent(tabKey) {
+                const contentData = reportData.deepDive[tabKey];
+                if (!contentData) return;
+
+                tabButtons.forEach(btn => {
+                    btn.classList.toggle('active-tab', btn.dataset.tab === tabKey);
+                    btn.classList.toggle('border-transparent', btn.dataset.tab !== tabKey);
+                });
+
+                tabContent.innerHTML = contentData.content;
+
+                if (tabKey === 'terroir') {
+                    if (climateChart) climateChart.destroy();
+                    const ctx = document.getElementById('climateChart').getContext('2d');
+                    climateChart = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                            datasets: [{
+                                type: 'line',
+                                label: 'Avg Temp (°C)',
+                                data: [21, 21, 19, 17, 14, 12, 11, 12, 13, 15, 17, 19],
+                                borderColor: '#F29727',
+                                yAxisID: 'y1',
+                            }, {
+                                type: 'bar',
+                                label: 'Avg Rainfall (mm)',
+                                data: [15, 17, 20, 41, 69, 93, 99, 77, 50, 32, 20, 17],
+                                backgroundColor: '#22A699',
+                                yAxisID: 'y',
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { title: { display: true, text: 'Regional Average Climate Data' } },
+                            scales: {
+                                y: { position: 'left', title: { display: true, text: 'Rainfall (mm)' } },
+                                y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Temperature (°C)' } }
+                            }
+                        }
+                    });
+                }
+            }
+
+            function renderVintageChart(filteredVintages) {
+                const vintages = filteredVintages.sort((a, b) => a.year - b.year);
+                if (vintageChart) vintageChart.destroy();
+                const ctx = document.getElementById('vintageChart').getContext('2d');
+                vintageChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: vintages.map(v => v.year),
+                        datasets: [{
+                            label: 'Vintage Rating (out of 5)',
+                            data: vintages.map(v => v.rating),
+                            borderColor: '#A67B5B',
+                            backgroundColor: '#A67B5B33',
+                            fill: true,
+                            tension: 0.1,
+                            pointRadius: 5,
+                            pointHoverRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: (e) => {
+                           const points = vintageChart.getElementsAtEventForMode(e, 'nearest', { intersect: true }, true);
+                           if (points.length) {
+                               const index = points[0].index;
+                               const vintage = vintages[index];
+                               updateVintageDetails(vintage);
+                           }
+                        },
+                        plugins: {
+                            tooltip: {
+                                callbacks: {
+                                    afterBody: (context) => {
+                                        const vintage = vintages[context[0].dataIndex];
+                                        return vintage.description;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function updateVintageDetails(vintage) {
+                if(!vintage) {
+                    vintageDetailsContainer.innerHTML = `<p class="text-gray-500">Select a vintage to see details.</p>`;
+                    return;
+                }
+                const ratingStars = '★'.repeat(vintage.rating) + '☆'.repeat(5 - vintage.rating);
+                vintageDetailsContainer.innerHTML = `
+                    <h5 class="font-bold text-xl">${vintage.year} <span class="text-yellow-500">${ratingStars}</span></h5>
+                    <p class="text-gray-600">${vintage.description}</p>
+                `;
+            }
+            
+            function setupVintageFilters() {
+                const vintageTypes = {
+                    all: 'All Vintages',
+                    classic: 'Classic / Balanced',
+                    hot_dry: 'Hot & Dry',
+                    cool_wet: 'Cool & Wet'
+                };
+
+                Object.keys(vintageTypes).forEach(key => {
+                    const button = document.createElement('button');
+                    button.textContent = vintageTypes[key];
+                    button.dataset.filter = key;
+                    button.className = 'px-3 py-1.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 focus:outline-none transition-colors duration-200';
+                    button.addEventListener('click', () => {
+                        document.querySelectorAll('#vintage-filter-buttons button').forEach(btn => btn.classList.remove('active-vintage-filter'));
+                        button.classList.add('active-vintage-filter');
+
+                        const filtered = key === 'all' ? reportData.vintages : reportData.vintages.filter(v => v.type === key);
+                        renderVintageChart(filtered);
+                        updateVintageDetails(null);
+                    });
+                    vintageFilterButtonsContainer.appendChild(button);
+                });
+                 vintageFilterButtonsContainer.querySelector('button[data-filter="all"]').classList.add('active-vintage-filter');
+            }
+
+            function renderGastronomy() {
+                reportData.gastronomy.forEach(item => {
+                    const card = `
+                        <div class="bg-white p-6 rounded-xl shadow-md">
+                            <h4 class="font-bold text-xl mb-2">${item.name}</h4>
+                            <p class="text-sm text-gray-500 mb-3">${item.description}</p>
+                            <p class="text-sm"><strong class="font-semibold text-[#A67B5B]">Pairing:</strong> ${item.pairing}</p>
+                        </div>
+                    `;
+                    gastronomyGrid.innerHTML += card;
+                });
+            }
+
+            setupDistrictSelector();
+            renderDistrict('elgin'); 
+
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => renderTabContent(button.dataset.tab));
+            });
+            renderTabContent('terroir');
+            
+            setupVintageFilters();
+            renderVintageChart(reportData.vintages);
+            updateVintageDetails(reportData.vintages.find(v => v.year === 2021));
+
+            renderGastronomy();
+
+        });
+    </script>
+</body>
+</html>
